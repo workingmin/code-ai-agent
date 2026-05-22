@@ -1,0 +1,32 @@
+# FIM 补全模型 code-fim-v1
+#
+# 基线:Qwen2.5-Coder-3B(GGUF Int8)
+# 部署:GPU(RTX 4090,与 code-chat-v1 共置同卡)
+# 详 SADS §3.2 + §5.3.2 + services/inference_cluster/README.md
+#
+# FIM(Fill-In-the-Middle)补全协议:<|fim_prefix|>...<|fim_suffix|>...<|fim_middle|>
+# 由 access_gateway.openai_router.is_fim_prompt 识别后路由(详 services/access_gateway/openai_router.py)
+
+FROM ./weights/Qwen2.5-Coder-3B-Instruct-Int8.gguf
+
+# FIM 上下文(prefix+suffix 一般 < 8k 已足)
+PARAMETER num_ctx 8192
+
+# 并发槽位(FIM 比主推理 QPS 高,放宽到 20)
+PARAMETER num_parallel 20
+
+PARAMETER num_gpu 999
+
+# FIM 场景偏低 temperature(确定性补全)
+PARAMETER temperature 0.1
+PARAMETER top_p 0.9
+PARAMETER repeat_penalty 1.0
+
+# FIM 停止符
+PARAMETER stop "<|fim_prefix|>"
+PARAMETER stop "<|fim_suffix|>"
+PARAMETER stop "<|fim_middle|>"
+PARAMETER stop "<|endoftext|>"
+
+# Qwen2.5-Coder FIM 模板
+TEMPLATE """<|fim_prefix|>{{ .Prompt }}<|fim_suffix|>{{ .Suffix }}<|fim_middle|>"""

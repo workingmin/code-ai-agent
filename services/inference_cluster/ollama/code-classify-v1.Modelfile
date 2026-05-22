@@ -1,0 +1,41 @@
+# 请求范围分类模型 code-classify-v1
+#
+# 基线:Qwen2.5-0.5B-Instruct(GGUF Int8)
+# 部署:CPU(轻量,独立节点)
+# 详 SADS §3.2 + [[project-request-scope-filter]]
+#
+# 用途:网关层短路非编程请求(代用户配额,详 SRS §3.2)
+# 调用方:request_orchestrator.scope_filter.classify_request(详 services/request_orchestrator/scope_filter.py)
+# 失败语义:保守判定为编程请求放行(不主动拒答)
+
+FROM ./weights/Qwen2.5-0.5B-Instruct-Q8_0.gguf
+
+# 短文本分类,2k 足够
+PARAMETER num_ctx 2048
+
+# CPU 高并发(0.5B 轻量,~32 并发)
+PARAMETER num_parallel 32
+
+PARAMETER num_gpu 0
+
+# 分类场景强约束输出格式
+PARAMETER temperature 0
+PARAMETER top_p 1
+PARAMETER repeat_penalty 1.0
+
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
+
+TEMPLATE """<|im_start|>system
+{{ .System }}<|im_end|>
+<|im_start|>user
+{{ .Prompt }}<|im_end|>
+<|im_start|>assistant
+"""
+
+SYSTEM """你是请求分类器。判定用户输入是否属于编程/软件开发/技术问题范畴。
+只输出一个 token:
+- YES:编程/代码/技术/工程问题
+- NO:闲聊/常识/非技术问题
+
+不要输出任何其他字符。"""

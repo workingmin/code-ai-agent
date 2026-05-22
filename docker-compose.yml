@@ -1,0 +1,135 @@
+# 本地开发环境 - 横切关注点依赖栈
+# 业务主链路服务(access_gateway / request_orchestrator / inference_coordinator)
+# 在本地由 uvicorn 直起,不进 compose,便于热重载与调试
+#
+# 模型层(Ollama / TEI)按 SADS §5.1 全程裸机/Docker 部署,
+# 本 compose 仅启 CPU 模型(嵌入 / 重排 / 分类),GPU 模型(主推理 / FIM)
+# 由开发者手动 ollama serve 起,确保显存共置规则可控。
+#
+# 详 SADS §5.1 部署形态 + §5.5 运维部署规范
+
+services:
+  # ========== 横切关注点 - 业务主链路状态存储 ==========
+  redis:
+    image: redis:7-alpine
+    container_name: code-ai-redis
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 2gb
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+
+  # ========== 横切关注点 - 元数据存储 ==========
+  mysql:
+    image: mysql:8.0
+    container_name: code-ai-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: dev_only_change_me
+      MYSQL_DATABASE: code_ai_agent
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+
+  # ========== 支撑子系统 - 向量库 ==========
+  milvus-etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: code-ai-milvus-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+    command: etcd -advertise-client-urls=http://127.0.0.1:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    volumes:
+      - milvus-etcd-data:/etcd
+
+  milvus-minio:
+    image: minio/minio:RELEASE.2024-01-16T16-07-38Z
+    container_name: code-ai-milvus-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    command: minio server /data --console-address ":9001"
+    volumes:
+      - minio-data:/data
+
+  milvus:
+    image: milvusdb/milvus:v2.4.0
+    container_name: code-ai-milvus
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - milvus-etcd
+      - milvus-minio
+
+  # ========== 支撑子系统 - 联网搜索替代 ==========
+  searxng:
+    image: searxng/searxng:latest
+    container_name: code-ai-searxng
+    ports:
+      - "8888:8080"
+    volumes:
+      - ./deploy/searxng:/etc/searxng:ro
+
+  # ========== 横切关注点 - 监控告警 ==========
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: code-ai-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+  loki:
+    image: grafana/loki:latest
+    container_name: code-ai-loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: code-ai-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+
+  # ========== 推理服务集群(CPU 模型) ==========
+  # 嵌入 / 重排 / 分类 CPU 模型在 compose 启动;
+  # 主推理 / FIM GPU 模型由开发者手动 ollama serve 启动,详 ops/ollama_start.sh
+  tei-embedding:
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-latest
+    container_name: code-ai-tei-embedding
+    command: --model-id BAAI/bge-large-zh-v1.5 --port 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - tei-data:/data
+
+volumes:
+  redis-data:
+  mysql-data:
+  milvus-etcd-data:
+  minio-data:
+  prometheus-data:
+  grafana-data:
+  tei-data:

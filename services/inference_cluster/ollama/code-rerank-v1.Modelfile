@@ -1,0 +1,23 @@
+# 重排模型 code-rerank-v1
+#
+# 基线:bge-reranker-v2-m3(GGUF)
+# 部署:CPU(独立节点,与嵌入服务共置)
+# 详 SADS §3.2 + services/inference_cluster/README.md
+#
+# 用途:对 vector 召回的 Top-K 候选做 cross-encoder 精排
+# 调用方:request_orchestrator.rag_assembler.retrieve_and_rerank(详 services/request_orchestrator/rag_assembler.py)
+# 外部对接:Cohere /v1/rerank 兼容协议(详 SADS §6.2)
+
+FROM ./weights/bge-reranker-v2-m3-Q8_0.gguf
+
+# 重排上下文(query + 单 doc,通常 < 2k)
+PARAMETER num_ctx 2048
+
+# CPU 并发(单节点 ~8 并发)
+PARAMETER num_parallel 8
+
+# 不用 GPU
+PARAMETER num_gpu 0
+
+# Reranker 是回归任务非生成任务,以下采样参数对 score 输出无效
+PARAMETER temperature 0

@@ -1,0 +1,77 @@
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Environment files (secrets)
+.env
+.env.dev
+.env.staging
+.env.prod
+config/.env.dev
+config/.env.staging
+config/.env.prod
+
+# Local model weights (managed via MinIO)
+models/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+
+# Logs
+*.log
+logs/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Type checking
+.mypy_cache/
+.ruff_cache/
+
+# Local data
+data/
+*.sqlite
+*.db
+
+# gRPC generated
+*_pb2.py
+*_pb2_grpc.py
+
+# Temporary directories and files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Local AI/Agent generated files
+.claude/
+.agent/
+.temp_ai/
+*.ai_temp

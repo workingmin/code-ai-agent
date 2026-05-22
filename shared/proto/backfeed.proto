@@ -1,0 +1,38 @@
+// gRPC token 回灌协议(业务主链路 ⑦ 节段)。
+//
+// 推理协调服务按 gateway_id 直 dial 接入网关 gRPC server,
+// bidirectional stream 关联 request_id 路由 token chunk 到对应 SSE fd。
+//
+// 详 SADS §4.2.1 + §6.1.1 + services/inference_coordinator/grpc_backfeed_client.py。
+
+syntax = "proto3";
+
+package code_ai_agent.backfeed.v1;
+
+option go_package = "code_ai_agent/backfeed/v1;backfeedv1";
+
+service BackfeedService {
+  // 双向流:协调服务推送 token chunk,网关确认 ack(可选)。
+  rpc StreamTokens(stream TokenChunk) returns (stream ChunkAck);
+}
+
+message TokenChunk {
+  // 关联 SSE fd 的请求 ID(由网关在派单时生成)。
+  string request_id = 1;
+
+  // OpenAI 兼容协议下的 SSE 单个 chunk 原始字节
+  // (assembled by request_orchestrator.protocol_adapter.assemble_chunk)。
+  bytes payload = 2;
+
+  // 是否为本 request 的最后一个 chunk(对应 SSE [DONE])。
+  bool is_final = 3;
+
+  // 推理服务真实模型 id(诊断用,client 透传)。
+  string upstream_model_id = 4;
+}
+
+message ChunkAck {
+  string request_id = 1;
+  // 网关收到的 chunk 序号(诊断用)。
+  uint32 chunk_seq = 2;
+}
