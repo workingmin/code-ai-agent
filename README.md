@@ -61,4 +61,3 @@ python -m services.inference_coordinator.app
 - [PIR 立项报告](docs/project-analysis/PROJECT_PROPOSAL.md)
 - [SRS 软件需求规格说明书](docs/project-analysis/SOFTWARE_SPEC.md)
 - [SADS 系统架构设计说明书](docs/project-analysis/SYSTEM_ARCHITECTURE_DESIGN_SPECIFICATION.md)
-- [V1.0 已知挂账 / V2.0 演进路线](docs/project-analysis/V1_OPEN_ISSUES_AND_V2_ROADMAP.md)
